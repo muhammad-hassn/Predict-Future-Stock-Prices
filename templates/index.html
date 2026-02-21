@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Stock Predictor | Advanced Analytics</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="glass-container">
+    <header>
+        <h1>📈 AI Stock Predictor</h1>
+        <p class="subtitle">Next-Generation Market Intelligence</p>
+    </header>
+
+    <div class="search-box">
+        <input type="text" id="ticker" placeholder="Enter Ticker (e.g. AAPL, TSLA, BTC-USD)" autocomplete="off">
+        <button onclick="predict()">Get Prediction</button>
+    </div>
+
+    <div id="loader" class="loader" style="display: none;"></div>
+
+    <div id="result-container" class="result-card" style="display: none;">
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="label">Last Close</span>
+                <span id="last-price" class="value">--</span>
+            </div>
+            <div class="stat-item highlight">
+                <span class="label">AI Prediction</span>
+                <span id="predicted-price" class="value">--</span>
+            </div>
+            <div id="trend-indicator" class="stat-item">
+                <span class="label">Expected Move</span>
+                <span id="move-percent" class="value">--</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="stockChart"></canvas>
+    </div>
+</div>
+
+<script>
+let myChart;
+
+async function predict() {
+    const tickerInput = document.getElementById("ticker");
+    const ticker = tickerInput.value.toUpperCase().trim();
+    if (!ticker) return;
+
+    // UI States
+    document.getElementById("loader").style.display = "block";
+    document.getElementById("result-container").style.display = "none";
+    
+    try {
+        const response = await fetch(`/predict/${ticker}`);
+        const data = await response.json();
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        // Update UI
+        document.getElementById("predicted-price").innerText = `$${data.predicted_next_close}`;
+        document.getElementById("last-price").innerText = `$${data.last_close}`;
+        
+        const move = ((data.predicted_next_close - data.last_close) / data.last_close * 100).toFixed(2);
+        const moveEl = document.getElementById("move-percent");
+        moveEl.innerText = `${move > 0 ? '+' : ''}${move}%`;
+        
+        const trendIcon = document.getElementById("trend-indicator");
+        trendIcon.className = `stat-item ${move > 0 ? 'trend-up' : 'trend-down'}`;
+
+        document.getElementById("result-container").style.display = "block";
+        
+        updateChart(ticker, data.last_close, data.predicted_next_close);
+
+    } catch (error) {
+        console.error("Prediction failed:", error);
+        alert("Failed to fetch prediction. Check console for details.");
+    } finally {
+        document.getElementById("loader").style.display = "none";
+    }
+}
+
+function updateChart(ticker, lastClose, predictedClose) {
+    const ctx = document.getElementById('stockChart').getContext('2d');
+    
+    if (myChart) {
+        myChart.destroy();
+    }
+
+    myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['Last Close', 'AI Forecast (Tomorrow)'],
+            datasets: [{
+                label: `${ticker} Price Action`,
+                data: [lastClose, predictedClose],
+                borderColor: '#00c6ff',
+                backgroundColor: 'rgba(0, 198, 255, 0.1)',
+                borderWidth: 3,
+                pointBackgroundColor: ['#ffffff', '#ff00ff'],
+                pointRadius: 6,
+                tension: 0.3,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                    ticks: { color: '#a0aec0' }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#a0aec0' }
+                }
+            }
+        }
+    });
+}
+</script>
+
+</body>
+</html>
